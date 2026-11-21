@@ -57,14 +57,6 @@
                                                 <div class="mb-3">
                                                     <label for="txtExpediente" class="form-label">Expediente</label>
                                                     <asp:TextBox ID="txtExpediente" CssClass="form-control" runat="server" placeHolder="xxxxxxxx/25" />
-                                                    <asp:RequiredFieldValidator ID="rfvExpediente"
-                                                        ControlToValidate="txtExpediente"
-                                                        ValidationGroup="AgregarLegitimo"
-                                                        runat="server"
-                                                        ErrorMessage="El expediente es requerido"
-                                                        Display="Dynamic"
-                                                        CssClass="text-danger"
-                                                        EnableClientScript="true" />
                                                 </div>
                                             </div>
                                             <div class="col-6">
@@ -219,7 +211,7 @@
                     <asp:TemplateField>
                         <HeaderTemplate>
                                                         <CustomControls:TreeViewSearch ID="cblsHeaderArea" runat="server" 
-                                                        HeaderText="Area"
+                                                        HeaderText="Área"
                                                         DataTextField="Nombre"
                                                         DataValueField="Id"
                                                         OnAcceptChanges="OnAcceptChanges"
@@ -313,7 +305,7 @@
                     <asp:TemplateField>
                         <HeaderTemplate>
                             <CustomControls:TreeViewSearch ID="cblsHeaderLineaGestion" runat="server"
-                                HeaderText="Linea de Gestión"
+                                HeaderText="Línea de Gestión"
                                 DataTextField="Nombre"
                                 DataValueField="Id"
                                 OnAcceptChanges="OnAcceptChanges" />
@@ -366,5 +358,26 @@
                 document.getElementById('<%= txtAutorizante.ClientID %>').value = '';
             } catch (e) {}
         }
+
+        // Fin Ejecución no puede ser anterior a Inicio Ejecución: el selector de fecha de Fin
+        // toma como mínimo la fecha de Inicio y, al cambiar cualquiera de las dos, se evalúa el
+        // CompareValidator cvFinEjecucion para mostrar el aviso debajo del campo sin esperar al envío.
+        (function () {
+            var inicio = document.getElementById('<%= txtInicioEjecucion.ClientID %>');
+            var fin = document.getElementById('<%= txtFinEjecucion.ClientID %>');
+            var validador = document.getElementById('<%= cvFinEjecucion.ClientID %>');
+            if (!inicio || !fin) return;
+
+            function sincronizarMinimoFin() {
+                fin.min = inicio.value || '';
+                if (validador && typeof ValidatorValidate === 'function') {
+                    ValidatorValidate(validador);
+                }
+            }
+
+            inicio.addEventListener('change', sincronizarMinimoFin);
+            fin.addEventListener('change', sincronizarMinimoFin);
+            sincronizarMinimoFin();
+        })();
     </script>
 </asp:Content>
