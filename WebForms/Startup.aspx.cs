@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Web.Configuration;
+using Negocio.Infraestructura;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
@@ -170,7 +171,7 @@ namespace WebForms
             var returnUrl = Request.QueryString["returnUrl"];
             if (!string.IsNullOrWhiteSpace(returnUrl))
             {
-                Response.Redirect(NormalizeRedirectUrl(returnUrl, Request.Url), true);
+                Response.Redirect(ApplicationPaths.LocalDestination(returnUrl, Request.Url, Request.ApplicationPath), true);
                 return;
             }
 
@@ -178,10 +179,10 @@ namespace WebForms
             var firstPage = TryGetFirstPageFromPermissions(permsJsonTmp);
             if (!string.IsNullOrWhiteSpace(firstPage))
             {
-                var destino = NormalizeRedirectUrl(firstPage, Request.Url);
-                // "/" vuelve a esta misma página (documento por defecto) y haría un bucle de redirección:
-                // ocurre si la primera página de perms_json es una URL absoluta de otro host.
-                if (destino != "/")
+                var destino = ApplicationPaths.LocalDestination(firstPage, Request.Url, Request.ApplicationPath);
+                // La raíz de la aplicación vuelve a esta misma página (documento por defecto) y haría un bucle de
+                // redirección: ocurre si la primera página de perms_json es una URL absoluta de otro host.
+                if (!ApplicationPaths.IsRoot(destino, Request.ApplicationPath))
                 {
                     Response.Redirect(destino, true);
                     return;
@@ -208,53 +209,6 @@ namespace WebForms
             {
                 return null;
             }
-        }
-
-        /// <summary>
-        /// Normaliza el returnUrl a una ruta local de esta aplicación.
-        /// Se aceptan rutas relativas ("/x", "~/x" o "x") y URLs absolutas http/https del mismo host
-        /// que la request actual (Global.RedirectToLogin envía a Auth.Web el AbsoluteUri de IVC), que se
-        /// reducen a su path y query. Cualquier otra URL absoluta o protocol-relative ("//host") se
-        /// descarta y se redirige a "/". El salto entre aplicaciones lo resuelve Auth.Web (allowlist por
-        /// cliente y /connect/switch-app), no esta página.
-        /// </summary>
-        private static string NormalizeRedirectUrl(string url, Uri requestUrl)
-        {
-            if (string.IsNullOrWhiteSpace(url))
-            {
-                return "/";
-            }
-
-            var trimmed = url.Trim();
-
-            // TAB, LF, CR, NUL o espacios internos: el navegador los descarta al parsear el Location y
-            // "/<TAB>/evil.com" termina siendo "//evil.com". Auth.Web rechaza lo mismo.
-            if (Negocio.Infraestructura.SeguridadHttp.TieneCaracteresInvalidosParaUrl(trimmed))
-            {
-                return "/";
-            }
-
-            if (Uri.TryCreate(trimmed, UriKind.Absolute, out var absolute))
-            {
-                bool esHttp = absolute.Scheme == Uri.UriSchemeHttp || absolute.Scheme == Uri.UriSchemeHttps;
-                bool mismoHost = requestUrl != null
-                    && string.Equals(absolute.Host, requestUrl.Host, StringComparison.OrdinalIgnoreCase);
-                return esHttp && mismoHost ? absolute.PathAndQuery : "/";
-            }
-
-            if (trimmed.StartsWith("//", StringComparison.Ordinal)
-                || trimmed.StartsWith("/\\", StringComparison.Ordinal)
-                || trimmed.StartsWith("\\", StringComparison.Ordinal))
-            {
-                return "/";
-            }
-
-            if (trimmed.StartsWith("~/", StringComparison.Ordinal))
-            {
-                return VirtualPathUtility.ToAbsolute(trimmed);
-            }
-
-            return trimmed.StartsWith("/", StringComparison.Ordinal) ? trimmed : "/" + trimmed;
         }
 
         private static string BuildAuthLoginUrl(HttpContext context)
