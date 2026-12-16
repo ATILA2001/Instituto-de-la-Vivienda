@@ -125,30 +125,16 @@ namespace WebForms
             Context.Response.Redirect(target, true);
         }
 
-        private static bool IsUserAuthorizedForPath(string permsJson, string requestedPath)
+        private bool IsUserAuthorizedForPath(string permsJson, string requestedPath)
         {
-            if (string.IsNullOrWhiteSpace(permsJson) || string.IsNullOrWhiteSpace(requestedPath))
+            if (string.IsNullOrWhiteSpace(permsJson))
             {
                 return false;
             }
 
-            var normalizedRequested = NormalizePath(requestedPath);
-
-            foreach (var url in ParseAllowedUrls(permsJson))
-            {
-                if (string.IsNullOrWhiteSpace(url))
-                {
-                    continue;
-                }
-
-                var normalizedAllowed = NormalizePath(url);
-                if (string.Equals(normalizedAllowed, normalizedRequested, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            // requestedPath incluye el alias de la sub-aplicación y las URLs de perms_json no.
+            return Negocio.Infraestructura.ApplicationPaths.IsAllowed(
+                requestedPath, ParseAllowedUrls(permsJson), Context.Request.ApplicationPath);
         }
 
         private static IEnumerable<string> ParseAllowedUrls(string permsJson)
@@ -166,20 +152,6 @@ namespace WebForms
                 Trace.TraceError("[ParseAllowedUrls] No se pudo deserializar perms_json. Ex: {0}", ex);
                 return Enumerable.Empty<string>();
             }
-        }
-
-        private static string NormalizePath(string url)
-        {
-            url = url.Trim();
-            if (Uri.TryCreate(url, UriKind.Absolute, out var absolute))
-            {
-                url = string.IsNullOrWhiteSpace(absolute.PathAndQuery) ? "/" : absolute.PathAndQuery;
-            }
-
-            if (url.StartsWith("~/")) url = url.Substring(1);
-            if (!url.StartsWith("/")) url = "/" + url;
-            var queryIndex = url.IndexOf("?", StringComparison.Ordinal);
-            return queryIndex >= 0 ? url.Substring(0, queryIndex) : url;
         }
 
         private sealed class PermissionsPayload

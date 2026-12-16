@@ -37,7 +37,7 @@ namespace WebForms
                 else
                 {
                     // Redirigir al proceso de SSO (Startup) para intentar shared cookie antes del login local
-                    Response.Redirect("/Startup.aspx");
+                    Response.Redirect("~/Startup.aspx");
                 }
             }
 
